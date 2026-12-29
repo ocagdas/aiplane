@@ -326,7 +326,7 @@ def test_install_channels_and_release_workflows_are_explicit() -> None:
     validator = Path("scripts/verify_install_channels.py").read_text(encoding="utf-8")
     setup = Path("docs/user/setup.md").read_text(encoding="utf-8")
 
-    for os_runner in ("ubuntu-latest", "macos-14", "windows-latest"):
+    for os_runner in ("ubuntu-latest", "macos-15", "windows-latest"):
         assert os_runner in ci
     for channel in ("pip", "pipx", "uv"):
         assert f"def verify_{channel}" in validator
@@ -595,7 +595,7 @@ def test_release_policy_auto_publishes_milestones_and_keeps_manual_patch_overrid
 def test_published_release_workflow_verifies_every_os_and_install_owner() -> None:
     workflow = Path(".github/workflows/verify-release.yml").read_text(encoding="utf-8")
 
-    for os_runner in ("ubuntu-latest", "macos-14", "windows-latest"):
+    for os_runner in ("ubuntu-latest", "macos-15", "windows-latest"):
         assert os_runner in workflow
     assert "channel: [pip, pipx, uv]" in workflow
     assert "gh release download" in workflow
@@ -606,7 +606,15 @@ def test_published_release_workflow_verifies_every_os_and_install_owner() -> Non
     assert 'python scripts/verify_install_channels.py release --channel "$CHANNEL"' in workflow
     assert "python scripts/write_release_evidence.py" in workflow
     assert "python scripts/validate_trial_evidence.py" in workflow
-    assert "uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a" in workflow
+    # Dependabot updates this action across all evidence-producing jobs together.
+    pins = []
+    for filename in ("ci.yml", "version.yml", "verify-release.yml"):
+        source = Path(".github/workflows", filename).read_text(encoding="utf-8")
+        refs = re.findall(r"uses: actions/upload-artifact@(\S+)", source)
+        assert refs, filename
+        assert all(re.fullmatch(r"[0-9a-f]{40}", ref) for ref in refs), filename
+        pins.extend(refs)
+    assert len(set(pins)) == 1
     assert "retention-days: 90" in workflow
 
 
