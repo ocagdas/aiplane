@@ -561,8 +561,12 @@ class RuntimeExecutionTests(unittest.TestCase):
         completed = subprocess.run(
             [
                 "bash",
-                "-lc",
+                "--noprofile",
+                "--norc",
+                "-c",
                 (
+                    # The dry run queries existing environments. Keep the host's Conda out of the test.
+                    'conda() { [[ "$*" == "env list" ]] || return 1; echo "aiplane /tmp/aiplane"; }; '
                     "set +e +u +o pipefail; "
                     "source scripts/setup_env.sh --mode conda --conda-env aiplane --action install --editable --dry-run; "
                     "status=$?; "
@@ -580,6 +584,8 @@ class RuntimeExecutionTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("Conda environment already exists: aiplane", completed.stdout)
+        self.assertIn("+ conda activate aiplane", completed.stdout)
         self.assertIn("after-source status=0", completed.stdout)
         self.assertIn("errexit=off", completed.stdout)
         self.assertIn("nounset=off", completed.stdout)
